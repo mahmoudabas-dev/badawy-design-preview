@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <meta name="robots" content="noindex, nofollow, noarchive"/>
 <base href="https://www.badawydesign.com/"/>
-<title>بدوي ديزاين — معاينة v10</title>
+<title>بدوي ديزاين — معاينة v11</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Tajawal:wght@300;400;500;700&display=swap"/>
 <style>
 @import url("https://fonts.googleapis.com/css?family=Tajawal:300,300i,400,400i,700,700i&display=swap");
@@ -633,7 +633,7 @@ html,body{margin:0;padding:0;background:#ffffff}
 <div id="wrapwrap">
 <!-- 01-header.html -->
 <style>
-#bd-header-module .bd-sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
+#wrapwrap:has(#badawy-header-wrap) .bd-sr-only{position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;}
 
 #wrapwrap > header#top,
 #wrapwrap > header.o_header_standard,
@@ -834,6 +834,18 @@ html,body{margin:0;padding:0;background:#ffffff}
 #badawy-header-wrap .bd-header{
         column-gap:35px;
     }}
+/* 601-699px: the header cannot hold the logo, the three social icons and the
+   two buttons at their real size, so the logo was being squeezed to a third of
+   its width. The social icons (they are in the footer too) step aside here. */
+@media(max-width:699px){#badawy-header-wrap .bd-social{
+        display:none;
+    }
+#badawy-header-wrap .bd-header{
+        grid-template-columns:
+            auto
+            1fr
+            auto;
+    }}
 @media(max-width:600px){#badawy-header-wrap{
         --bd-side-space:4.5%;
     }
@@ -890,6 +902,20 @@ html,body{margin:0;padding:0;background:#ffffff}
         padding:20px 13px;
         border-radius:24px;
         z-index:9999999 !important;
+    }}
+/* 380px and below: the same squeeze on the narrowest phones. Nothing is
+   removed here, only the gaps and the button padding give up a few pixels. */
+@media(max-width:380px){#badawy-header-wrap{
+        --bd-side-space:4%;
+    }
+#badawy-header-wrap .bd-header{
+        column-gap:8px;
+    }
+#badawy-header-wrap .bd-nav{
+        gap:5px;
+    }
+#badawy-header-wrap .bd-btn{
+        padding:5px 10px;
     }}
 </style>
 <style>
@@ -949,6 +975,9 @@ html,body{margin:0;padding:0;background:#ffffff}
     #badawy-header-wrap .bd-has-sub:hover>.bd-submenu-works,
     #badawy-header-wrap .bd-has-sub:focus-within>.bd-submenu-works,
     #badawy-header-wrap .bd-has-sub.is-open>.bd-submenu-works{display:grid;grid-template-columns:1fr 1fr;gap:2px 6px}
+    /* Escape has to close a panel that CSS :focus-within opened: the trigger
+       keeps the focus, so :focus-within alone would hold it open. */
+    #badawy-header-wrap .bd-has-sub.is-esc:focus-within>.bd-submenu{display:none!important}
     #badawy-header-wrap .bd-submenu li{margin:0;padding:0;list-style:none}
     #badawy-header-wrap .bd-submenu a{display:block;padding:9px 14px;border-radius:10px;color:#123B3E;font-size:15px;font-weight:500;line-height:1.5;white-space:nowrap;text-decoration:none;transition:background-color .15s ease,color .15s ease}
     #badawy-header-wrap .bd-submenu a:hover{background:#F1F8F8;color:#04787E}
@@ -1290,18 +1319,58 @@ html,body{margin:0;padding:0;background:#ffffff}
       var closeAll = function (except) {
         items.forEach(function (li) { if (li !== except) setState(li, false); });
       };
+      /* The panel also opens through CSS :focus-within, which no click ever
+         sees. Escape marks the item dismissed so the panel can close while the
+         trigger keeps the focus; the mark is cleared as soon as focus or the
+         pointer leaves the item, so nothing is left in a dead state. */
+      var dismiss = function (li, on) {
+        if (!li) return;
+        li.classList.toggle('is-esc', on);
+        if (on) {
+          var b = li.querySelector('.bd-nav-btn');
+          if (b) b.setAttribute('aria-expanded', 'false');
+        }
+      };
       items.forEach(function (li) {
         var btn = li.querySelector('.bd-nav-btn');
         if (!btn) return;
         bindOnce(btn, 'click', function (e) {
           e.preventDefault(); e.stopPropagation();
           var open = !li.classList.contains('is-open');
+          dismiss(li, false);
           closeAll(li); setState(li, open);
         }, 'navToggle');
-        bindOnce(li, 'mouseenter', function () { btn.setAttribute('aria-expanded', 'true'); }, 'navEnter');
-        bindOnce(li, 'mouseleave', function () { btn.setAttribute('aria-expanded', String(li.classList.contains('is-open'))); }, 'navLeave');
+        bindOnce(li, 'mouseenter', function () {
+          dismiss(li, false);
+          btn.setAttribute('aria-expanded', 'true');
+        }, 'navEnter');
+        bindOnce(li, 'mouseleave', function () {
+          dismiss(li, false);
+          btn.setAttribute('aria-expanded', String(li.classList.contains('is-open')));
+        }, 'navLeave');
+        bindOnce(li, 'focusin', function () {
+          if (li.classList.contains('is-esc')) return;
+          btn.setAttribute('aria-expanded', 'true');
+        }, 'navFocusIn');
+        bindOnce(li, 'focusout', function (e) {
+          var to = e.relatedTarget;
+          if (to && li.contains(to)) return;
+          dismiss(li, false);
+          if (!li.classList.contains('is-open')) btn.setAttribute('aria-expanded', 'false');
+        }, 'navFocusOut');
       });
       root.__bdCloseNav = closeAll;
+      root.__bdEscNav = function () {
+        var hit = null;
+        items.forEach(function (li) {
+          if (li.classList.contains('is-open') || li.contains(document.activeElement)) hit = li;
+        });
+        closeAll(null);
+        if (!hit) return;
+        dismiss(hit, true);
+        var b = hit.querySelector('.bd-nav-btn');
+        if (b) b.focus();
+      };
     }
   }
 
@@ -1329,14 +1398,8 @@ html,body{margin:0;padding:0;background:#ffffff}
             if (t) t.focus();
           }
         }
-        var openItem = root.querySelector('.bd-mainnav .bd-has-sub.is-open');
-        if (openItem && root.__bdCloseNav) {
-          var trigger = openItem.querySelector('.bd-nav-btn');
-          root.__bdCloseNav(null);
-          if (trigger) trigger.focus();
-        } else if (root.__bdCloseNav) {
-          root.__bdCloseNav(null);
-        }
+        if (root.__bdEscNav) root.__bdEscNav();
+        else if (root.__bdCloseNav) root.__bdCloseNav(null);
       });
     });
   }
@@ -1350,11 +1413,25 @@ html,body{margin:0;padding:0;background:#ffffff}
       var raw = (document.title || '');
       var t = raw.split('|')[0].split('—')[0].split('–')[0].split('- ')[0].trim();
       if (!t || t.length < 3) return;
-      var host = document.querySelector('#wrap > main, main#wrap, main, #wrap, #wrapwrap');
-      if (!host) return;
       var h = document.createElement('h1');
       h.className = 'bd-sr-only';
+      /* hidden by its own styles as well as by the stylesheet: if this block is
+         used without the others, the heading must still never be visible */
+      h.setAttribute('style', 'position:absolute!important;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0');
       h.textContent = t;
+      /* Odoo's order is #wrapwrap > header#top + main > #wrap > .oe_structure.
+         Place the heading in the page content, directly after this header block
+         when the block is on the page, so it never lands above the header. */
+      var anchor = null;
+      var hdr = document.getElementById('badawy-header-wrap');
+      if (hdr) anchor = (hdr.closest ? hdr.closest('.s_embed_code') : null) || hdr;
+      if (anchor && anchor.parentNode) {
+        anchor.parentNode.insertBefore(h, anchor.nextSibling);
+        return;
+      }
+      var host = document.querySelector('#wrapwrap > main, main, #wrap');
+      if (!host) host = document.querySelector('#wrapwrap');
+      if (!host) return;
       host.insertBefore(h, host.firstChild);
     } catch (e) {}
   }
@@ -1369,9 +1446,7 @@ html,body{margin:0;padding:0;background:#ffffff}
   else init();
 })();
 </script>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["Organization","ProfessionalService"],"@id":"https://www.badawydesign.com/#org","name":"Badawy Design","alternateName":"بدوي ديزاين","url":"https://www.badawydesign.com/","logo":"https://www.badawydesign.com/web/image/2428-b4ba6d73/Asset%202.webp","image":"https://www.badawydesign.com/web/image/2637-46142d75/%D8%A8%D9%86%D8%B1.png","description":"استوديو تصميم مصري يقدم تصميم الشعارات والهوية البصرية والسوشيال ميديا وتصميم واجهة المستخدم والمطبوعات وطباعة السلك سكرين.","sameAs":["https://www.instagram.com/m_badawy_design/","https://www.linkedin.com/in/mbadawydesign/","https://x.com/M_BADAWY_DESIGN"],"telephone":"+201091045350","areaServed":[{"@type":"Country","name":"Egypt"},{"@type":"Country","name":"Saudi Arabia"},{"@type":"Country","name":"United Arab Emirates"}],"knowsLanguage":["ar","en"]},{"@type":"WebSite","@id":"https://www.badawydesign.com/#website","url":"https://www.badawydesign.com/","name":"Badawy Design","inLanguage":"ar","publisher":{"@id":"https://www.badawydesign.com/#org"}},{"@type":"ItemList","@id":"https://www.badawydesign.com/#work","name":"أعمال بدوي ديزاين","itemListElement":[{"@type":"ListItem","position":1,"item":{"@type":"CreativeWork","name":"آفاق الموتر","url":"https://www.badawydesign.com/afaq-motor"}},{"@type":"ListItem","position":2,"item":{"@type":"CreativeWork","name":"Barn Coffee","url":"https://www.badawydesign.com/barn-coffee"}},{"@type":"ListItem","position":3,"item":{"@type":"CreativeWork","name":"Friday","url":"https://www.badawydesign.com/friday-print"}},{"@type":"ListItem","position":4,"item":{"@type":"CreativeWork","name":"GITECH","url":"https://www.badawydesign.com/gi"}},{"@type":"ListItem","position":5,"item":{"@type":"CreativeWork","name":"Golden Link","url":"https://www.badawydesign.com/golden-link"}},{"@type":"ListItem","position":6,"item":{"@type":"CreativeWork","name":"Harg","url":"https://www.badawydesign.com/harg"}},{"@type":"ListItem","position":7,"item":{"@type":"CreativeWork","name":"Ice Cream Gomaa","url":"https://www.badawydesign.com/ice-cream-gomaa"}},{"@type":"ListItem","position":8,"item":{"@type":"CreativeWork","name":"المنظومة العقارية","url":"https://www.badawydesign.com/lmnzwm-l-qry"}},{"@type":"ListItem","position":9,"item":{"@type":"CreativeWork","name":"لوند","url":"https://www.badawydesign.com/lwnd"}},{"@type":"ListItem","position":10,"item":{"@type":"CreativeWork","name":"Nader","url":"https://www.badawydesign.com/nader"}},{"@type":"ListItem","position":11,"item":{"@type":"CreativeWork","name":"نفال","url":"https://www.badawydesign.com/nafal"}},{"@type":"ListItem","position":12,"item":{"@type":"CreativeWork","name":"Rasd","url":"https://www.badawydesign.com/rasd"}}]},{"@type":"Service","@id":"https://www.badawydesign.com/#logo","name":"تصميم الشعارات","serviceType":"Logo design","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/logos"},{"@type":"Service","@id":"https://www.badawydesign.com/#identity","name":"هوية بصرية","serviceType":"Visual identity","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/identity"},{"@type":"Service","@id":"https://www.badawydesign.com/#social","name":"سوشيال ميديا","serviceType":"Social media design","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/tsmym-lswshyl-mydy"},{"@type":"Service","@id":"https://www.badawydesign.com/#ui","name":"تصميم واجهة مستخدم","serviceType":"UI design","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/ui-design"},{"@type":"Service","@id":"https://www.badawydesign.com/#screen","name":"طباعة سلك سكرين","serviceType":"Screen printing","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/screen-printing"},{"@type":"Service","@id":"https://www.badawydesign.com/#prints","name":"مطبوعات","serviceType":"Print design","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/prints"}]}</script>
-
-
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":["Organization","ProfessionalService"],"@id":"https://www.badawydesign.com/#org","name":"Badawy Design","alternateName":"بدوي ديزاين","url":"https://www.badawydesign.com/home","logo":"https://www.badawydesign.com/web/image/2428-b4ba6d73/Asset%202.webp","image":"https://www.badawydesign.com/web/image/2637-46142d75/%D8%A8%D9%86%D8%B1.png","description":"استوديو تصميم مصري يقدم تصميم الشعارات والهوية البصرية والسوشيال ميديا وتصميم واجهة المستخدم والمطبوعات وطباعة السلك سكرين.","sameAs":["https://www.instagram.com/m_badawy_design/","https://www.linkedin.com/in/mbadawydesign/","https://x.com/M_BADAWY_DESIGN"],"telephone":"+201091045350","areaServed":[{"@type":"Country","name":"Egypt"},{"@type":"Country","name":"Saudi Arabia"},{"@type":"Country","name":"United Arab Emirates"}],"knowsLanguage":["ar","en"]},{"@type":"WebSite","@id":"https://www.badawydesign.com/#website","url":"https://www.badawydesign.com/home","name":"Badawy Design","inLanguage":"ar","publisher":{"@id":"https://www.badawydesign.com/#org"}},{"@type":"ItemList","@id":"https://www.badawydesign.com/#work","name":"أعمال بدوي ديزاين","itemListElement":[{"@type":"ListItem","position":1,"item":{"@type":"CreativeWork","name":"آفاق الموتر","url":"https://www.badawydesign.com/afaq-motor"}},{"@type":"ListItem","position":2,"item":{"@type":"CreativeWork","name":"Barn Coffee","url":"https://www.badawydesign.com/barn-coffee"}},{"@type":"ListItem","position":3,"item":{"@type":"CreativeWork","name":"Friday","url":"https://www.badawydesign.com/friday-print"}},{"@type":"ListItem","position":4,"item":{"@type":"CreativeWork","name":"GITECH","url":"https://www.badawydesign.com/gi"}},{"@type":"ListItem","position":5,"item":{"@type":"CreativeWork","name":"Golden Link","url":"https://www.badawydesign.com/golden-link"}},{"@type":"ListItem","position":6,"item":{"@type":"CreativeWork","name":"Harg","url":"https://www.badawydesign.com/harg"}},{"@type":"ListItem","position":7,"item":{"@type":"CreativeWork","name":"Ice Cream Gomaa","url":"https://www.badawydesign.com/ice-cream-gomaa"}},{"@type":"ListItem","position":8,"item":{"@type":"CreativeWork","name":"المنظومة العقارية","url":"https://www.badawydesign.com/lmnzwm-l-qry"}},{"@type":"ListItem","position":9,"item":{"@type":"CreativeWork","name":"لوند","url":"https://www.badawydesign.com/lwnd"}},{"@type":"ListItem","position":10,"item":{"@type":"CreativeWork","name":"Nader","url":"https://www.badawydesign.com/nader"}},{"@type":"ListItem","position":11,"item":{"@type":"CreativeWork","name":"نفال","url":"https://www.badawydesign.com/nafal"}},{"@type":"ListItem","position":12,"item":{"@type":"CreativeWork","name":"Rasd","url":"https://www.badawydesign.com/rasd"}}]},{"@type":"Service","@id":"https://www.badawydesign.com/#logo","name":"تصميم الشعارات","serviceType":"Logo design","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/logos"},{"@type":"Service","@id":"https://www.badawydesign.com/#identity","name":"هوية بصرية","serviceType":"Visual identity","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/identity"},{"@type":"Service","@id":"https://www.badawydesign.com/#social","name":"سوشيال ميديا","serviceType":"Social media design","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/tsmym-lswshyl-mydy"},{"@type":"Service","@id":"https://www.badawydesign.com/#ui","name":"تصميم واجهة مستخدم","serviceType":"UI design","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/ui-design"},{"@type":"Service","@id":"https://www.badawydesign.com/#screen","name":"طباعة سلك سكرين","serviceType":"Screen printing","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/screen-printing"},{"@type":"Service","@id":"https://www.badawydesign.com/#prints","name":"مطبوعات","serviceType":"Print design","provider":{"@id":"https://www.badawydesign.com/#org"},"url":"https://www.badawydesign.com/prints"}]}</script>
 
 <!-- 02-hero.html -->
 <style>
@@ -3262,7 +3337,7 @@ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",
 
                 
 
-                <a href="/" class="bd-footer-logo-link">
+                <a href="/home" class="bd-footer-logo-link">
 
                     <img class="bd-footer-logo" src="https://www.badawydesign.com/web/image/2910-48ce1381/Asset%201.webp" alt="Badawy Design" width="690" height="374" loading="lazy" decoding="async"/>
 
